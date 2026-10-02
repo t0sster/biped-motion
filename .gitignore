@@ -1,0 +1,44 @@
+# Python environments and build artifacts
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# Tool caches and coverage
+.cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# Local secrets and machine-specific settings
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+.idea/
+.vscode/
+.DS_Store
+*~
+
+# Motion data and experiment artifacts
+/data/
+/datasets/
+/logs/
+/outputs/
+/runs/
+/checkpoints/
+wandb/
+*.pt
+*.pth
+*.ckpt
+events.out.tfevents.*
+
+# Keep uv.lock tracked for reproducible environments.
