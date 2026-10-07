@@ -1,13 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "biped-shadow"
 version = "0.1.0"
 description = "Real-time human-to-humanoid shadowing with adaptive reference phase."
 readme = "README.md"
+license-files = ["LICENSES/Apache-2.0.txt", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "mjlab==1.6.0",
     "torch>=2.7.0",
 ]
+
+[project.entry-points."mjlab.tasks"]
+adaptive_shadow = "adaptive_shadow.tasks.tracking"
 
 [dependency-groups]
 dev = [
@@ -16,7 +24,10 @@ dev = [
 ]
 
 [tool.uv]
-package = false
+package = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 # uv source settings of dependencies are not inherited by downstream projects.
 [tool.uv.sources]
