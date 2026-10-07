@@ -41,4 +41,7 @@ wandb/
 *.ckpt
 events.out.tfevents.*
 
+AGENTS.md
+PROJECT.md
+
 # Keep uv.lock tracked for reproducible environments.
