@@ -1,0 +1,61 @@
+[dataset]
+name = "lafan1_unitree_g1_candidates"
+source = "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset"
+robot = "unitree_g1"
+
+[conversion]
+input_fps = 30
+output_fps = 50
+device = "cuda:0"
+render = true
+output_dir = "data/npz/lafan1_unitree"
+
+# Paths are relative to the project root. Optional line_range = [first, last]
+# uses 1-based inclusive CSV row numbers; omission converts the full sequence.
+[[motions]]
+id = "walk1_subject1"
+source = "data/lafan1_unitree/g1/walk1_subject1.csv"
+category = "walk"
+recording_group = "walk1"
+split = "train"
+review_status = "pending"
+
+[[motions]]
+id = "walk2_subject1"
+source = "data/lafan1_unitree/g1/walk2_subject1.csv"
+category = "walk"
+recording_group = "walk2"
+split = "train"
+review_status = "pending"
+
+[[motions]]
+id = "run1_subject2"
+source = "data/lafan1_unitree/g1/run1_subject2.csv"
+category = "run"
+recording_group = "run1"
+split = "train"
+review_status = "pending"
+
+[[motions]]
+id = "sprint1_subject2"
+source = "data/lafan1_unitree/g1/sprint1_subject2.csv"
+category = "sprint"
+recording_group = "sprint1"
+split = "train"
+review_status = "pending"
+
+[[motions]]
+id = "jumps1_subject1"
+source = "data/lafan1_unitree/g1/jumps1_subject1.csv"
+category = "jumps"
+recording_group = "jumps1"
+split = "train"
+review_status = "pending"
+
+[[motions]]
+id = "walk4_subject1"
+source = "data/lafan1_unitree/g1/walk4_subject1.csv"
+category = "walk"
+recording_group = "walk4"
+split = "eval"
+review_status = "pending"
