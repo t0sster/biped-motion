@@ -16,6 +16,7 @@ dependencies = [
 
 [project.entry-points."mjlab.tasks"]
 adaptive_shadow = "adaptive_shadow.tasks.tracking"
+adaptive_shadow_multi = "adaptive_shadow.tasks.multi_tracking"
 
 [dependency-groups]
 dev = [

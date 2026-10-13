@@ -47,7 +47,7 @@ Train using an existing mjlab-compatible motion NPZ:
 
 ```bash
 uv run train Shadow-Tracking-Flat-G1-v0 \
-  --env.commands.motion.motion-file /absolute/path/to/motion.npz \
+  --env.commands.motion.motion-file /path/to/motion.npz \
   --env.scene.num-envs 4096
 ```
 
@@ -70,5 +70,76 @@ error and base linear velocity from the actor, while retaining critic observatio
 It requires a separately trained policy.
 
 Task-specific options are available by appending `--help` to either command.
-Motion preprocessing and streaming reference management are not implemented yet.
+Streaming reference management is not implemented yet.
 See [third-party notices](THIRD_PARTY_NOTICES.md) for code attribution.
+
+## Motion preparation
+
+The candidate clips are listed in `experiments/tracking/motions.toml`. Paths are
+relative to the project root. Clips use full sequences unless `line_range` is
+specified; its CSV row numbers are 1-based and inclusive. Split assignments are
+provisional, and `review_status = "pending"` requires manual inspection.
+
+After downloading the G1 CSVs, prepare the clips with mjlab's converter:
+
+```bash
+uv run python scripts/prepare_motions.py
+```
+
+Use `--motion walk1_subject1` to select specific clips and `--overwrite` to replace
+existing outputs. Conversion runs sequentially with W&B disabled and saves an NPZ,
+video and metadata JSON per clip under `data/npz/lafan1_unitree/`. Output FPS must
+match the controller rate, currently 50 Hz. The metadata records preparation
+settings, the source checksum and mjlab version. Video and data validation remain
+a separate step.
+
+## Multi-reference tracking
+
+`Shadow-MultiTracking-Flat-G1-v0` reuses the G1 tracking MDP and PPO configuration.
+Each environment samples a clip uniformly, then a start frame uniformly. Robot
+pose and velocities are initialized from that frame using the upstream reset
+logic. Clips remain independent; reaching a clip's last frame terminates the
+episode before any new clip is sampled. The existing 10-second episode limit and
+tracking-failure conditions also apply.
+
+Refresh the installed project metadata after adding the task entry point:
+
+```bash
+uv sync --locked
+```
+
+Train on the prepared clips whose manifest split is `train`:
+
+```bash
+uv run train Shadow-MultiTracking-Flat-G1-v0 \
+  --env.commands.motion.motion-file experiments/tracking/motions.toml \
+  --env.scene.num-envs 4096 \
+  --agent.run-name multi_reference
+```
+
+Use `--env.commands.motion.motion-ids "('walk1_subject1', 'run1_subject2')"` to
+select a subset. `dataset-split` defaults to `train`; `motion-root` defaults to
+the working directory and resolves manifest paths and the prepared output folder.
+The loader checks FPS, array dimensions, finite values and quaternion norms.
+Supported start-frame sampling modes are `uniform` and `start`.
+
+Inspect a checkpoint on a single prepared reference, including an unseen clip:
+
+```bash
+uv run play Shadow-MultiTracking-Flat-G1-v0 \
+  --checkpoint-file /absolute/path/to/model.pt \
+  --motion-file data/npz/lafan1_unitree/walk4_subject1.npz \
+  --num-envs 1 --viewer native
+```
+
+For a controlled single-versus-multi comparison, use this same task with a single
+NPZ or the manifest, respectively, so episode-boundary handling is identical.
+The original `tracking` task remains the upstream baseline.
+
+TensorBoard logs `Metrics/motion/clips/<id>/` diagnostics: episode mean body/root
+errors, root orientation error, tracking-failure fraction, duration and whether
+the clip end was reached. With random starts and time limits, `end_reached` is not
+a whole-clip success rate. These diagnostics do not replace held-out evaluation.
+Checkpoints record selected clip IDs and paths; ONNX exports contain the policy
+alone, with reference observations supplied externally. The Viser frame scrubber
+is available when playing a single NPZ.
