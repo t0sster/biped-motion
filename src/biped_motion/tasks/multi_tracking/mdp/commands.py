@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Literal
 import torch
 from mjlab.tasks.tracking.mdp import MotionCommand, MotionCommandCfg
 
-from adaptive_shadow.motion.library import MotionLibrary, resolve_motion_sources
+from biped_motion.motion.library import MotionLibrary, resolve_motion_sources
 
 if TYPE_CHECKING:
     from mjlab.envs import ManagerBasedRlEnv

@@ -4,7 +4,7 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.managers import MetricsTermCfg, TerminationTermCfg
 from mjlab.tasks.tracking.mdp import MotionCommandCfg
 
-from adaptive_shadow.tasks.tracking.env_cfg import (
+from biped_motion.tasks.tracking.env_cfg import (
     make_g1_tracking_env_cfg as make_single_tracking_env_cfg,
 )
 

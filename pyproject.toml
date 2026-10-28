@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "biped-shadow"
+name = "biped-motion"
 version = "0.1.0"
-description = "Real-time human-to-humanoid shadowing with adaptive reference phase."
+description = ""
 readme = "README.md"
 license-files = ["LICENSES/Apache-2.0.txt", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12,<3.13"
@@ -15,8 +15,8 @@ dependencies = [
 ]
 
 [project.entry-points."mjlab.tasks"]
-adaptive_shadow = "adaptive_shadow.tasks.tracking"
-adaptive_shadow_multi = "adaptive_shadow.tasks.multi_tracking"
+biped_motion = "biped_motion.tasks.tracking"
+biped_motion_multi = "biped_motion.tasks.multi_tracking"
 
 [dependency-groups]
 dev = [
