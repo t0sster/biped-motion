@@ -11,7 +11,7 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.tracking.mdp import MotionCommandCfg
 from mjlab.tasks.tracking.tracking_env_cfg import make_tracking_env_cfg
 
-from adaptive_shadow.robots.g1 import (
+from biped_motion.robots.g1 import (
     G1_ANCHOR_BODY,
     G1_END_EFFECTOR_BODIES,
     G1_FOOT_GEOMS,

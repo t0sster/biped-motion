@@ -9,13 +9,13 @@ from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env
 from mjlab.tasks.tracking.config.g1.rl_cfg import unitree_g1_tracking_ppo_runner_cfg
 from mjlab.tasks.tracking.rl import MotionTrackingOnPolicyRunner
 
-from adaptive_shadow.robots.g1 import make_g1_robot_cfg
-from adaptive_shadow.tasks.tracking import (
+from biped_motion.robots.g1 import make_g1_robot_cfg
+from biped_motion.tasks.tracking import (
     TRACKING_NO_STATE_ESTIMATION_TASK_ID,
     TRACKING_TASK_ID,
 )
-from adaptive_shadow.tasks.tracking.env_cfg import make_g1_tracking_env_cfg
-from adaptive_shadow.tasks.tracking.rl_cfg import make_tracking_ppo_cfg
+from biped_motion.tasks.tracking.env_cfg import make_g1_tracking_env_cfg
+from biped_motion.tasks.tracking.rl_cfg import make_tracking_ppo_cfg
 
 
 @pytest.mark.parametrize("play", [False, True])
@@ -84,8 +84,8 @@ def test_ppo_preserves_upstream_algorithm_and_networks():
     "task_id", [TRACKING_TASK_ID, TRACKING_NO_STATE_ESTIMATION_TASK_ID]
 )
 def test_registry_returns_independent_train_and_play_configs(task_id):
-    import_module("adaptive_shadow.tasks.tracking")
-    import_module("adaptive_shadow.tasks.tracking")
+    import_module("biped_motion.tasks.tracking")
+    import_module("biped_motion.tasks.tracking")
     train = load_env_cfg(task_id)
     play = load_env_cfg(task_id, play=True)
     train.commands["motion"].body_names = ()

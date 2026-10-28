@@ -1,7 +1,6 @@
-# Biped Shadow
+# Biped Motion
 
-Research on adaptive reference synchronization for real-time human-to-humanoid
-shadowing. The project investigates how a humanoid can adapt its progress through
+The project investigates how a humanoid can adapt its progress through
 observed human motion to its own state and spatial context, using a low-level
 whole-body motion controller.
 
@@ -9,9 +8,6 @@ whole-body motion controller.
 
 - Python 3.12, managed with [uv](https://docs.astral.sh/uv/).
 - [mjlab](https://github.com/mujocolab/mjlab) 1.6.0 with MuJoCo Warp and RSL-RL.
-- Linux with an NVIDIA GPU for training; PyTorch uses CUDA 12.8 wheels on Linux.
-  A compatible NVIDIA driver is required; the CUDA toolkit is not needed for
-  the standard wheel-based installation.
 
 Install the locked environment, including development tools:
 
@@ -40,8 +36,8 @@ preprocessing and training.
 The project registers `Shadow-Tracking-Flat-G1-v0`, a full-reference G1 tracking
 task based on mjlab's BeyondMimic implementation. The initial MDP, actuator
 parameters and PPO settings follow mjlab 1.6.0. Robot bindings live in
-`src/adaptive_shadow/robots/g1.py`; task and RL configuration live in
-`src/adaptive_shadow/tasks/tracking/`.
+`src/biped_motion/robots/g1.py`; task and RL configuration live in
+`src/biped_motion/tasks/tracking/`.
 
 Train using an existing mjlab-compatible motion NPZ:
 

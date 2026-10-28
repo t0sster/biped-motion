@@ -1,6 +1,6 @@
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 
-from adaptive_shadow.tasks.tracking.rl_cfg import (
+from biped_motion.tasks.tracking.rl_cfg import (
     make_tracking_ppo_cfg as make_single_tracking_ppo_cfg,
 )
 

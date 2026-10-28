@@ -6,22 +6,22 @@ import pytest
 import torch
 from mjlab.tasks.registry import load_env_cfg, load_runner_cls
 
-from adaptive_shadow.motion.library import (
+from biped_motion.motion.library import (
     MotionLibrary,
     MotionSource,
     resolve_motion_sources,
 )
-from adaptive_shadow.tasks.multi_tracking import TRACKING_TASK_ID
-from adaptive_shadow.tasks.multi_tracking.mdp.commands import (
+from biped_motion.tasks.multi_tracking import TRACKING_TASK_ID
+from biped_motion.tasks.multi_tracking.mdp.commands import (
     MultiMotionCommand,
     MultiMotionCommandCfg,
 )
-from adaptive_shadow.tasks.multi_tracking.mdp.terminations import (
+from biped_motion.tasks.multi_tracking.mdp.terminations import (
     episode_time_limit,
     motion_finished,
 )
-from adaptive_shadow.tasks.multi_tracking.runner import MultiTrackingOnPolicyRunner
-from adaptive_shadow.tasks.tracking.env_cfg import make_g1_tracking_env_cfg
+from biped_motion.tasks.multi_tracking.runner import MultiTrackingOnPolicyRunner
+from biped_motion.tasks.tracking.env_cfg import make_g1_tracking_env_cfg
 
 
 def write_motion(path: Path, frames: int, marker: float, fps: float = 50) -> None:
