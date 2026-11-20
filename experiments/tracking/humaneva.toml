@@ -1,0 +1,56 @@
+[dataset]
+name = "humaneva_locomotion"
+source = "AMASS SMPL-X N / HumanEva"
+
+[preparation]
+smplx_model = "data/models/smplx/SMPLX_NEUTRAL.npz"
+human_cache_dir = "data/interim/human"
+output_dir = "data/prepared/humaneva"
+name = "baseline_v1"
+output_fps = 50
+flat_support_blend_s = 0.06
+
+[retargeting.tinker_v4_head]
+profile = "experiments/retargeting/tinker_v4_head.json"
+sole_sites = { left_foot = "site_l_foot_sole", right_foot = "site_r_foot_sole" }
+
+[retargeting.g1]
+profile = "gmr:smplx_to_g1.json"
+
+[[motions]]
+id = "S1_Static"
+source = "data/raw/amass/HumanEva/S1/Static_stageii.npz"
+split = "train"
+flat_support = true
+
+[[motions]]
+id = "S1_Walking_3"
+source = "data/raw/amass/HumanEva/S1/Walking_3_stageii.npz"
+split = "train"
+# Preview windows estimated from low, slow foot and ankle landmarks.
+# Verify full-sole support visually before using these for training.
+flat_support = { left_foot = [[2.79, 3.15], [4.03, 4.38], [5.27, 5.64]], right_foot = [[2.21, 2.54], [3.43, 3.75], [4.65, 4.99]] }
+
+
+[[motions]]
+id = "S2_Static"
+source = "data/raw/amass/HumanEva/S2/Static_stageii.npz"
+split = "validation"
+flat_support = true
+
+[[motions]]
+id = "S2_Walking_1"
+source = "data/raw/amass/HumanEva/S2/Walking_1_stageii.npz"
+split = "validation"
+# Preview windows estimated from low, slow foot and ankle landmarks.
+# Verify full-sole support visually before using these for training.
+flat_support = { left_foot = [[1.96, 2.52], [3.42, 3.89]], right_foot = [[2.73, 3.20], [4.09, 4.57]] }
+
+
+[[motions]]
+id = "S3_Walking_3"
+source = "data/raw/amass/HumanEva/S3/Walking_3_stageii.npz"
+split = "test"
+# Preview windows estimated from low, slow foot and ankle landmarks.
+# Verify full-sole support visually before using these for training.
+flat_support = { left_foot = [[2.17, 2.47], [3.33, 3.64]], right_foot = [[1.6, 1.85], [2.77, 3.01], [3.94, 4.2]] }

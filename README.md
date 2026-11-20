@@ -1,8 +1,8 @@
 # Biped Motion
 
-The project investigates how a humanoid can adapt its progress through
-observed human motion to its own state and spatial context, using a low-level
-whole-body motion controller.
+The project investigates how bipedal robots can adapt demonstrated skills to
+changed scenes and contact opportunities. Current implementations cover motion
+preparation and low-level reference tracking for Unitree G1 and Tinker.
 
 ## Environment
 
@@ -139,3 +139,131 @@ a whole-clip success rate. These diagnostics do not replace held-out evaluation.
 Checkpoints record selected clip IDs and paths; ONNX exports contain the policy
 alone, with reference observations supplied externally. The Viser frame scrubber
 is available when playing a single NPZ.
+
+
+## Human motion and Tinker
+
+Robot descriptions are pinned through the `biped-zoo` submodule:
+
+```bash
+git submodule update --init --recursive
+```
+
+`src/biped_motion/robots/tinker.py` selects `tinker_v4_head` and adds provisional
+position-servo parameters for its three head joints. All 13 joints are controlled;
+head orientation can follow the reference. `HeadServoCfg` contains independently
+editable torque limits, stiffness and damping, in SI units. Its defaults are
+simulation placeholders, not measured servo specifications. Leg actuation and
+calibration come from zoo. Task-specific tracking settings are in
+`src/biped_motion/tasks/tracking/tinker.py`.
+
+Human motion import, retargeting and saved `RobotMotion` data are independent of
+the RL task. Install the optional preparation dependencies:
+
+```bash
+uv sync --locked --extra retarget
+```
+
+GMR is pinned to a source commit. The existing training dependencies are retained.
+HumanEva in AMASS SMPL-X N format and `SMPLX_NEUTRAL.npz` are the initial inputs.
+Obtain them through [AMASS](https://amass.is.tue.mpg.de/) and
+[SMPL-X](https://smpl-x.is.tue.mpg.de/), and place them at:
+
+```text
+data/raw/amass/HumanEva/<subject>/<recording>_stageii.npz
+data/models/smplx/SMPLX_NEUTRAL.npz
+```
+
+These paths may be symlinks to an existing local dataset. Licensed data and body
+models remain outside version control. The existing LAFAN1 G1 CSVs remain useful
+for G1 training; they are already robot motions. Retargeting to Tinker requires
+human motion input. The original human LAFAN1 BVH recordings would need another
+source adapter; they are not the G1 CSVs.
+
+The initial HumanEva manifest separates subjects across train, validation and
+test. Its retargeting profiles and selection are in `experiments/tracking/humaneva.toml`.
+Start with a static clip before preparing walking:
+
+```bash
+uv run --extra retarget python scripts/prepare_references.py \
+  --robot tinker_v4_head --motion S1_Static
+```
+
+Omit `--motion` to prepare the selected dataset, or use `--robot g1` for the same
+human inputs with GMR's G1 profile. The Tinker profile in
+`experiments/retargeting/tinker_v4_head.json` initializes target neutral positions
+and orientation offsets from the model's nominal FK. Its gains and IK weights
+remain experimental and require visual and physical validation.
+
+To prepare Tinker standing with both soles parallel to the floor, run:
+
+```bash
+uv run --extra retarget python scripts/prepare_references.py \
+  --robot tinker_v4_head --motion S1_Static --flat-support --name flat_support_v1
+```
+
+In the HumanEva manifest, `flat_support = true` marks both feet for the entire
+clip. For walking, use `flat_support = { left_foot = [[start_s, end_s]],
+right_foot = [[start_s, end_s]] }` with verified full-support intervals in clip
+seconds, using numeric times. Each foot may have multiple intervals. The
+correction preserves sole heading and XY and blends at the interval edges
+over `flat_support_blend_s`. Inspect the actual IK result with the viewer and
+the report's `contact_tilt_p95_deg` and joint-limit metrics.
+
+Preparation caches human motion independently of the target robot. It saves
+robot-native motions, quality reports, mjlab NPZ files and a training manifest
+under `data/prepared/humaneva/<robot>/<name>/`. The default name is
+`baseline_v1`; set `preparation.name` in the input manifest or pass
+`--name stance_v2` to create a separately named set. The printed
+manifest path selects these exact outputs; `--overwrite` is required to replace
+existing motions with compatible settings. `preparation.json` records the model,
+profile, SMPL-X model and output FPS. A changed configuration requires a new name,
+even with `--overwrite`, so different versions cannot be mixed.
+Filenames and train/evaluation splits remain stable across
+robots. Files store named joints, timestamps, world positions in metres,
+scalar-first quaternions and model/profile fingerprints. Contact labels are
+estimated from foot clearance and speed against a flat floor.
+
+Inspect the saved robot-native result before training:
+
+```bash
+uv run python scripts/view_reference.py \
+  data/prepared/humaneva/tinker_v4_head/baseline_v1/robot/S1_Static.npz \
+  --robot tinker_v4_head
+```
+
+The viewer finds the cached human sequence by provenance and shows a synchronized
+blue skeleton next to the robot over a checkerboard floor. Use `--human-motion`
+to select it explicitly, `--human-offset X Y Z` to adjust its placement, or
+`--no-human` for the robot alone. `H` toggles the skeleton and `C` the contact markers.
+
+The converter uses CPU MuJoCo FK and resampling, without W&B or GPU simulation.
+It supports any registered robot:
+
+```bash
+uv run python scripts/convert_motion.py robot_motion.npz tracking.npz \
+  --robot tinker_v4_head --fps 50
+```
+
+CSV inputs use root XYZ, root quaternion XYZW and joint positions; provide
+`--input-fps` and `--joint-names` in CSV column order. The earlier
+`scripts/prepare_motions.py` continues to use mjlab's G1 converter and video output.
+The new preparation path writes data and reports; viewing is a separate command.
+
+Train or play using mjlab's existing commands:
+
+```bash
+uv run train Biped-Tracking-Flat-Tinker-V4-Head-v0 \
+  --env.commands.motion.motion-file data/prepared/humaneva/tinker_v4_head/baseline_v1/S1_Static.npz \
+  --env.scene.num-envs 1024
+
+uv run play Biped-Tracking-Flat-Tinker-V4-Head-v0 \
+  --checkpoint-file /path/to/model.pt \
+  --motion-file data/prepared/humaneva/tinker_v4_head/baseline_v1/S1_Static.npz
+```
+
+Use the generated `motions.toml` instead of a single NPZ to sample multiple clips.
+The task reuses multi-tracking's reset, clip-boundary and metric handling. Current
+rewards and tolerances are initial Tinker presets; physical tracking performance
+has to be established by training and evaluation. G1 task configurations remain
+available as the previous baselines.
