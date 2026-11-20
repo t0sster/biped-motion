@@ -1,0 +1,4 @@
+[submodule "src/biped_motion/assets/zoo"]
+	path = src/biped_motion/assets/zoo
+	url = git@github.com:be2rlab/biped-zoo.git
+	branch = main
