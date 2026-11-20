@@ -64,6 +64,8 @@ class MotionLibrary:
         num_bodies: int,
         fps: float,
         device: str,
+        joint_names: tuple[str, ...] | None = None,
+        body_names: tuple[str, ...] | None = None,
     ) -> None:
         self.sources = sources
         shapes = {
@@ -79,6 +81,18 @@ class MotionLibrary:
         selected_bodies = body_indexes.cpu().numpy()
         for source in sources:
             with np.load(source.path, allow_pickle=False) as data:
+                for field, expected in (
+                    ("joint_names", joint_names),
+                    ("body_names", body_names),
+                ):
+                    if (
+                        expected is not None
+                        and field in data
+                        and tuple(data[field].tolist()) != tuple(expected)
+                    ):
+                        raise ValueError(
+                            f"{source.path}: {field} ordering differs from the robot."
+                        )
                 if "fps" not in data or data["fps"].size != 1:
                     raise ValueError(f"{source.path}: expected a single fps value.")
                 if not np.isclose(float(data["fps"].item()), fps):

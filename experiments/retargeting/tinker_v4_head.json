@@ -1,0 +1,160 @@
+{
+  "robot_root_name": "base_link",
+  "human_root_name": "pelvis",
+  "ground_height": 0.0,
+  "human_height_assumption": 1.8,
+  "use_ik_match_table1": true,
+  "use_ik_match_table2": false,
+  "human_scale_table": {
+    "pelvis": 1.0,
+    "left_foot": 1.0,
+    "right_foot": 1.0,
+    "head": 1.0
+  },
+  "ik_match_table1": {
+    "base_link": [
+      "pelvis",
+      100,
+      10,
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.5,
+        -0.5,
+        -0.5,
+        -0.5
+      ]
+    ],
+    "link_l_ankle_pitch": [
+      "left_foot",
+      100,
+      10,
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.5,
+        -0.5,
+        -0.5,
+        -0.5
+      ]
+    ],
+    "link_r_ankle_pitch": [
+      "right_foot",
+      100,
+      10,
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.5,
+        -0.5,
+        -0.5,
+        -0.5
+      ]
+    ],
+    "head": [
+      "head",
+      0,
+      5,
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "ik_match_table2": {},
+  "nominal_targets": true,
+  "motion_transform": {
+    "normalize_horizontal_origin": true,
+    "normalize_heading": true,
+    "root_frame_offset": [
+      0.5,
+      -0.5,
+      -0.5,
+      -0.5
+    ],
+    "minimum_target_height": 0.0,
+    "ground_target_names": [
+      "left_foot",
+      "right_foot"
+    ],
+    "ground_projection_iterations": 3,
+    "ground_clearance": 0.001,
+    "shape_normalization": {
+      "reference_leg_length": 0.84805079
+    },
+    "nominal_posture_cost": 0.1,
+    "root_horizontal_anchor": {
+      "joint": "spine2",
+      "gain": 1.0
+    },
+    "root_translation": {
+      "source_neutral": [
+        0.0,
+        0.0,
+        0.9008517
+      ],
+      "target_neutral": [
+        0.0,
+        0.0,
+        0.48625488
+      ],
+      "gain": [
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    "relative_positions": {
+      "left_foot": {
+        "source_neutral": [
+          0.04244768,
+          0.07899434,
+          -0.83768499
+        ],
+        "target_neutral": [
+          -0.00498699,
+          0.1,
+          -0.42625488
+        ],
+        "gain": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      },
+      "right_foot": {
+        "source_neutral": [
+          0.04244768,
+          -0.07899434,
+          -0.83768499
+        ],
+        "target_neutral": [
+          -0.00498699,
+          -0.1,
+          -0.42625488
+        ],
+        "gain": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      }
+    }
+  }
+}

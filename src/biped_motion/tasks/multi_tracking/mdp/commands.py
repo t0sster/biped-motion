@@ -44,6 +44,8 @@ class MultiMotionCommand(MotionCommand):
         self.motion = MotionLibrary(
             sources,
             self.body_indexes,
+            joint_names=self.robot.joint_names,
+            body_names=self.robot.body_names,
             num_joints=len(self.robot.joint_names),
             num_bodies=len(self.robot.body_names),
             fps=1.0 / env.step_dt,

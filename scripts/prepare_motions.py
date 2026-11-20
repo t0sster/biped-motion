@@ -54,7 +54,9 @@ def conversion_settings(manifest: dict, motion: dict) -> dict:
             or rows[0] < 1
             or rows[1] <= rows[0]
         ):
-            raise ValueError("line_range must be [first, last], with 1 <= first < last.")
+            raise ValueError(
+                "line_range must be [first, last], with 1 <= first < last."
+            )
     return settings
 
 
@@ -105,7 +107,9 @@ def prepare_motion(manifest: dict, motion: dict, output_dir: Path) -> None:
             "mjlab_version": version("mjlab"),
         }
         staged_metadata = work_dir / paths[1].name
-        staged_metadata.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        staged_metadata.write_text(
+            json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+        )
 
         staged_npz.replace(paths[0])
         staged_metadata.replace(paths[1])
