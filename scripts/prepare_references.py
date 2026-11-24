@@ -11,6 +11,7 @@ from biped_motion.motion.io import (
     save_human_motion,
     save_robot_motion,
 )
+from biped_motion.motion.lafan import load_lafan1_bvh
 from biped_motion.motion.mjlab import export_mjlab_motion
 from biped_motion.retargeting.gmr import GMRBackend
 from biped_motion.retargeting.pipeline import retarget_motion
@@ -41,11 +42,28 @@ def check_preparation(destination: Path, metadata: dict) -> None:
 
 
 def prepare(
-    manifest_path, robot_name, selected, overwrite, name=None, *, flat_support=False
+    manifest_path,
+    robot_name,
+    selected,
+    overwrite,
+    name=None,
+    *,
+    flat_support=False,
+    frame_range=None,
 ):
     manifest = tomllib.loads(manifest_path.read_text())
     robot = describe_robot(robot_name)
     settings = manifest["preparation"]
+    source_format = settings.get("source_format", "amass_smplx")
+    if source_format not in {"amass_smplx", "lafan1_bvh"}:
+        raise ValueError(f"Unsupported source format {source_format!r}.")
+    if frame_range is not None and (
+        source_format != "lafan1_bvh" or not selected or len(selected) != 1 or not name
+    ):
+        raise ValueError("--frames requires LAFAN1, one --motion and a separate --name.")
+    if robot_name not in manifest["retargeting"]:
+        choices = ", ".join(manifest["retargeting"])
+        raise ValueError(f"Manifest has no profile for {robot_name}. Choose: {choices}.")
     retargeting = manifest["retargeting"][robot_name]
     profile = retargeting["profile"]
     sole_sites = retargeting.get("sole_sites", {}) if flat_support else {}
@@ -70,16 +88,27 @@ def prepare(
             "Preparation name must contain letters, digits, '_', '-' or '.'."
         )
     destination = ROOT / settings["output_dir"] / robot_name / name
-    model_hash = hashlib.sha256(
-        (ROOT / settings["smplx_model"]).read_bytes()
-    ).hexdigest()
     metadata = {
         "robot": robot_name,
         "model_sha256": robot.fingerprint(),
         "profile_sha256": profile_hash,
-        "smplx_model_sha256": model_hash,
         "output_fps": fps,
     }
+    source_profile = retargeting.get("source_profile", "smplx")
+    human_height_m = retargeting.get("human_height_m")
+    if source_format == "amass_smplx":
+        model_path = ROOT / settings["smplx_model"]
+        model_hash = hashlib.sha256(model_path.read_bytes()).hexdigest()
+        metadata["smplx_model_sha256"] = model_hash
+        importer = AmassSmplxSource(model_path)
+    else:
+        metadata.update(
+            source_format=source_format,
+            source_profile=source_profile,
+            human_height_m=human_height_m,
+        )
+        if frame_range is not None:
+            metadata["frame_range"] = list(frame_range)
     if flat_support:
         metadata.update(sole_sites=sole_sites, flat_support_blend_s=blend_s)
     check_preparation(destination, metadata)
@@ -102,26 +131,35 @@ def prepare(
             raise FileNotFoundError(path)
         if (destination / f"{entry['id']}.npz").exists() and not overwrite:
             raise FileExistsError(f"{entry['id']} already prepared; use --overwrite.")
-    importer = AmassSmplxSource(ROOT / settings["smplx_model"])
     backend = GMRBackend(
-        robot, profile_path, sole_sites=sole_sites, flat_support_blend_s=blend_s
+        robot,
+        profile_path,
+        source_profile=source_profile,
+        actual_human_height=human_height_m,
+        sole_sites=sole_sites,
+        flat_support_blend_s=blend_s,
     )
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "preparation.json").write_text(json.dumps(metadata, indent=2) + "\n")
     for entry in motions:
         path = ROOT / entry["source"]
         source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
-        cache_key = hashlib.sha256(
-            (source_hash + model_hash + "amass-v1").encode()
-        ).hexdigest()[:12]
+        if source_format == "amass_smplx":
+            cache_input = source_hash + model_hash + "amass-v1"
+        else:
+            bounds = frame_range or entry.get("frames")
+            cache_input = f"{source_hash}:lafan1-bvh-v1:{bounds}"
+        cache_key = hashlib.sha256(cache_input.encode()).hexdigest()[:12]
         cache = ROOT / settings["human_cache_dir"] / f"{entry['id']}-{cache_key}.npz"
         if cache.is_file():
             human = load_human_motion(cache)
         else:
-            human = importer.load(path)
-            human.metadata.update(
-                source_sha256=source_hash, smplx_model_sha256=model_hash
-            )
+            if source_format == "amass_smplx":
+                human = importer.load(path)
+                human.metadata["smplx_model_sha256"] = model_hash
+            else:
+                human = load_lafan1_bvh(path, bounds)
+            human.metadata["source_sha256"] = source_hash
             save_human_motion(cache, human)
         human.metadata["human_motion_file"] = cache.relative_to(ROOT).as_posix()
         if flat_support:
@@ -180,6 +218,10 @@ def main():
     parser.add_argument(
         "--name", help="Output set name; overrides preparation.name in the manifest."
     )
+    parser.add_argument(
+        "--frames", nargs=2, type=int, metavar=("START", "STOP"),
+        help="Process a single BVH window using zero-based, stop-exclusive frames.",
+    )
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
         "--flat-support", action="store_true", help="Apply annotated flat-foot support."
@@ -193,6 +235,7 @@ def main():
             args.overwrite,
             name=args.name,
             flat_support=args.flat_support,
+            frame_range=args.frames,
         )
     except (FileNotFoundError, FileExistsError, ValueError) as error:
         parser.exit(1, f"{error}\n")

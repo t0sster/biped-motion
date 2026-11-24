@@ -38,16 +38,46 @@ _SKELETON_EDGES = (
 )
 
 
+_LAFAN1_EDGES = (
+    ("Hips", "Spine"),
+    ("Spine", "Spine1"),
+    ("Spine1", "Spine2"),
+    ("Spine2", "Neck"),
+    ("Neck", "Head"),
+    *(
+        (side + parent, side + child)
+        for side in ("Left", "Right")
+        for parent, child in (
+            ("UpLeg", "Leg"),
+            ("Leg", "Foot"),
+            ("Foot", "Toe"),
+            ("Shoulder", "Arm"),
+            ("Arm", "ForeArm"),
+            ("ForeArm", "Hand"),
+        )
+    ),
+    *(
+        (parent, side + child)
+        for side in ("Left", "Right")
+        for parent, child in (("Hips", "UpLeg"), ("Spine2", "Shoulder"))
+    ),
+)
+
+
 @dataclass(slots=True)
 class ViewerFrame:
     human: HumanFrame | None
     robot: RobotReferenceFrame
     targets: HumanFrame | None = None
     contacts: Mapping[str, bool] | None = None
+    contact_points: np.ndarray | None = None
 
 
 def make_viewer_frames(
-    motion: RobotMotion, human: HumanMotion | None = None
+    motion: RobotMotion,
+    human: HumanMotion | None = None,
+    *,
+    contact_points: np.ndarray | None = None,
 ) -> list[ViewerFrame]:
     if human is not None and (
         len(human) == 0
@@ -55,9 +85,15 @@ def make_viewer_frames(
         or np.any(np.diff(human.timestamps_s) <= 0)
     ):
         raise ValueError("Human timestamps must be finite and strictly increasing.")
+    if contact_points is not None and contact_points.shape != (
+        len(motion), len(motion.contact_body_names), 3
+    ):
+        raise ValueError("Contact points must match the reference frames and bodies.")
     human_frames = [] if human is None else human.to_frames()
     frames = []
-    for reference, contact in zip(motion.to_frames(), motion.contacts, strict=True):
+    for frame_id, (reference, contact) in enumerate(
+        zip(motion.to_frames(), motion.contacts, strict=True)
+    ):
         source = None
         if human is not None:
             times = human.timestamps_s
@@ -82,6 +118,9 @@ def make_viewer_frames(
                 human=source,
                 robot=reference,
                 contacts=dict(zip(motion.contact_body_names, contact, strict=True)),
+                contact_points=(
+                    None if contact_points is None else contact_points[frame_id]
+                ),
             )
         )
     return frames
@@ -332,7 +371,8 @@ def _add_human_skeleton(
     color = np.array((0.2, 0.65, 1.0, 0.85), dtype=np.float32)
     for position in positions.values():
         _add_sphere(scene, position, 0.025, color)
-    for start_name, end_name in _SKELETON_EDGES:
+    edges = _LAFAN1_EDGES if "Hips" in positions else _SKELETON_EDGES
+    for start_name, end_name in edges:
         if start_name in positions and end_name in positions:
             _add_capsule(
                 scene, positions[start_name], positions[end_name], 0.012, color
@@ -355,7 +395,7 @@ def _draw_frame(
     if show_targets and frame.targets is not None:
         _add_targets(scene, frame.targets)
     if show_contacts and frame.contacts is not None:
-        _add_contacts(scene, model, data, frame.contacts)
+        _add_contacts(scene, model, data, frame.contacts, frame.contact_points)
 
 
 def _add_targets(scene: MjvScene, frame: HumanFrame) -> None:
@@ -369,8 +409,14 @@ def _add_contacts(
     model: MjModel,
     data: MjData,
     contacts: Mapping[str, bool],
+    points_w: np.ndarray | None,
 ) -> None:
     active_color = np.array((0.1, 0.9, 0.2, 0.8), dtype=np.float32)
+    if points_w is not None:
+        for point in points_w:
+            if np.isfinite(point).all():
+                _add_sphere(scene, point, 0.025, active_color)
+        return
     inactive_color = np.array((0.9, 0.15, 0.1, 0.5), dtype=np.float32)
     for body_name, active in contacts.items():
         body_id = mj_name2id(model, mjtObj.mjOBJ_BODY, body_name)

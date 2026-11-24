@@ -1,0 +1,39 @@
+[dataset]
+name = "LAFAN1 walking"
+source = "https://github.com/ubisoft/ubisoft-laforge-animation-dataset"
+
+[preparation]
+source_format = "lafan1_bvh"
+human_cache_dir = "data/interim/human"
+output_dir = "data/prepared/acp_stage1"
+name = "walk_v1"
+output_fps = 50
+
+[retargeting.g1]
+profile = "experiments/retargeting/bvh_lafan1_to_g1.json"
+source_profile = "bvh_lafan1"
+human_height_m = 1.75
+
+[[motions]]
+id = "walk1_subject1"
+source = "data/raw/lafan1/bvh/walk1_subject1.bvh"
+split = "train"
+recording_group = "walk1"
+
+[[motions]]
+id = "walk2_subject1"
+source = "data/raw/lafan1/bvh/walk2_subject1.bvh"
+split = "train"
+recording_group = "walk2"
+
+[[motions]]
+id = "walk3_subject1"
+source = "data/raw/lafan1/bvh/walk3_subject1.bvh"
+split = "train"
+recording_group = "walk3"
+
+[[motions]]
+id = "walk4_subject1"
+source = "data/raw/lafan1/bvh/walk4_subject1.bvh"
+split = "eval"
+recording_group = "walk4"
