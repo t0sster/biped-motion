@@ -134,3 +134,39 @@ def load_robot_csv(
         contacts=np.zeros((count, 0), dtype=bool),
         metadata={"source_format": "robot_csv_xyzw", "robot": robot.name},
     )
+
+
+def load_mjlab_reference(path: Path, robot: RobotDescription) -> RobotMotion:
+    with np.load(path, allow_pickle=False) as data:
+        names = tuple(data["joint_names"].tolist())
+        if names != robot.joint_names:
+            raise ValueError("Reference joint ordering does not match the robot.")
+        metadata = json.loads(data["metadata"].item())
+        if metadata.get("robot_model_sha256") != robot.fingerprint():
+            raise ValueError("Reference was exported for a different robot model.")
+        root = data["body_names"].tolist().index(robot.root_body_name)
+        positions = data["joint_pos"]
+        count = len(positions)
+        fps = float(data["fps"].item())
+        if count < 2 or not np.isfinite(fps) or fps <= 0:
+            raise ValueError("Reference needs at least two frames at a positive FPS.")
+        contact_names = (
+            tuple(data["contact_body_names"].tolist())
+            if "contact_body_names" in data
+            else ()
+        )
+        return RobotMotion(
+            timestamps_s=np.arange(count, dtype=float) / fps,
+            joint_names=names,
+            joint_positions=positions,
+            joint_velocities=data["joint_vel"],
+            root_positions=data["body_pos_w"][:, root],
+            root_orientations=data["body_quat_w"][:, root],
+            root_linear_velocities=data["body_lin_vel_w"][:, root],
+            root_angular_velocities=data["body_ang_vel_w"][:, root],
+            contact_body_names=contact_names,
+            contacts=(
+                data["contacts"] if contact_names else np.zeros((count, 0), dtype=bool)
+            ),
+            metadata=metadata,
+        )

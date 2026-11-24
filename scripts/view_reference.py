@@ -4,7 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from biped_motion.motion.io import load_human_motion, load_robot_motion
+from biped_motion.motion.io import load_human_motion, load_robot_motion, motion_kind
+from biped_motion.motion.mjlab import load_mjlab_reference
 from biped_motion.retargeting.viewer import RetargetingViewer, make_viewer_frames
 from biped_motion.robots.description import ROBOT_NAMES, describe_robot
 
@@ -35,9 +36,7 @@ def find_human_motion(motion):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "input", type=Path, help="RobotMotion NPZ, before mjlab export."
-    )
+    parser.add_argument("input", type=Path, help="RobotMotion or exported mjlab NPZ.")
     parser.add_argument("--robot", choices=ROBOT_NAMES, required=True)
     human_group = parser.add_mutually_exclusive_group()
     human_group.add_argument("--human-motion", type=Path)
@@ -46,7 +45,14 @@ def main():
     parser.add_argument("--speed", type=float, default=1.0)
     args = parser.parse_args()
     robot = describe_robot(args.robot)
-    motion = load_robot_motion(args.input)
+    contact_points = None
+    if motion_kind(args.input) == "robot_motion":
+        motion = load_robot_motion(args.input)
+    else:
+        motion = load_mjlab_reference(args.input, robot)
+        with np.load(args.input, allow_pickle=False) as data:
+            if "contact_positions_w" in data:
+                contact_points = data["contact_positions_w"]
     if motion.joint_names != robot.joint_names:
         parser.error("Motion joint ordering does not match the selected robot.")
     human = None
@@ -63,7 +69,7 @@ def main():
                 motion.root_positions[0, :2] - human.joint_positions[0, index, :2]
             )
             print(f"Human source: {human_path}")
-    frames = make_viewer_frames(motion, human)
+    frames = make_viewer_frames(motion, human, contact_points=contact_points)
     RetargetingViewer(
         robot.mjcf_path, robot.root_body_name, human_offset=tuple(offset)
     ).show(frames, playback_speed=args.speed)
