@@ -22,12 +22,16 @@ def validate_support_intervals(
         spans = []
         previous_end = start_s
         for start, end in values:
-            if not previous_end <= start < end <= end_s + 1e-6:
+            if abs(start - start_s) <= 1e-6:
+                start = start_s
+            if abs(end - end_s) <= 1e-6:
+                end = end_s
+            if not previous_end <= start < end <= end_s:
                 raise ValueError(
                     f"{name}: flat support intervals must be ordered, nonoverlapping "
                     f"and inside [{start_s:.3f}, {end_s:.3f}] s."
                 )
-            spans.append((start, min(end, end_s)))
+            spans.append((start, end))
             previous_end = end
         intervals[name] = spans
     return intervals

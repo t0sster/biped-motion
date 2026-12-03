@@ -53,3 +53,11 @@ def test_weight_at_static_clip_edges_and_walking_transitions():
     assert support_weight(1.45, intervals, bounds, 0.1) == pytest.approx(0.5)
     with pytest.raises(ValueError, match="nonoverlapping"):
         validate_support_intervals({"left_foot": [[0.5, 1.5], [1, 2]]}, feet, *bounds)
+
+
+
+def test_support_at_rounded_clip_boundary_does_not_blend_out():
+    end = 299 * 0.033333
+    labels = {"left_foot": [[7.4, 9.966567]]}
+    intervals = validate_support_intervals(labels, ("left_foot",), 0.0, end)
+    assert support_weight(end - 0.02, intervals["left_foot"], (0.0, end), 0.06) == 1

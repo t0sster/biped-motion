@@ -14,9 +14,6 @@ flat_support_blend_s = 0.06
 profile = "experiments/retargeting/tinker_v4_head.json"
 sole_sites = { left_foot = "site_l_foot_sole", right_foot = "site_r_foot_sole" }
 
-[retargeting.g1]
-profile = "gmr:smplx_to_g1.json"
-
 [[motions]]
 id = "S1_Static"
 source = "data/raw/amass/HumanEva/S1/Static_stageii.npz"

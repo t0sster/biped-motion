@@ -1,0 +1,7 @@
+# Frames are relative to the 30 Hz crop [7050, 7650) and include both endpoints.
+# The anchor origins on a flat G1 sole are 5 mm above the collision surface.
+z_floor = 0.005
+tolerance = 0.002
+
+[windows]
+right = [[386, 400]]
