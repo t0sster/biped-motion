@@ -25,7 +25,7 @@ class FlatContactLabeler:
     ) -> None:
         if not np.isfinite(tolerance_m) or tolerance_m < 0:
             raise ValueError("Contact tolerance must be finite and nonnegative.")
-        spec = mujoco.MjSpec.from_file(str(robot.mjcf_path))
+        spec = robot.scene_spec()
         spec.worldbody.add_geom(
             name=FLOOR_GEOM,
             type=mujoco.mjtGeom.mjGEOM_PLANE,

@@ -17,6 +17,13 @@ class RobotDescription:
     nominal_qpos: np.ndarray
     contact_body_names: tuple[str, ...]
 
+    def scene_spec(self):
+        if self.name == "g1_23":
+            from .g1 import make_g1_23_spec
+
+            return make_g1_23_spec()
+        return mujoco.MjSpec.from_file(str(self.mjcf_path))
+
     @property
     def floating_base(self) -> bool:
         return True
@@ -52,12 +59,14 @@ class RobotDescription:
 def describe_robot(name: str) -> RobotDescription:
     from mjlab.entity import Entity
 
-    if name == "g1":
+    if name in ("g1", "g1_23"):
         from mjlab.asset_zoo.robots.unitree_g1.g1_constants import G1_XML
 
-        from .g1 import G1_ROOT_BODY, make_g1_robot_cfg
+        from .g1 import G1_ROOT_BODY, make_g1_23_robot_cfg, make_g1_robot_cfg
 
-        entity = Entity(make_g1_robot_cfg())
+        entity = Entity(
+            make_g1_23_robot_cfg() if name == "g1_23" else make_g1_robot_cfg()
+        )
         path, root = G1_XML, G1_ROOT_BODY
         contacts = ("left_ankle_roll_link", "right_ankle_roll_link")
     elif name == "tinker_v4_head":
@@ -67,7 +76,7 @@ def describe_robot(name: str) -> RobotDescription:
         entity = Entity(cfg.make_entity_cfg())
         path, root, contacts = cfg.mjcf_path, cfg.base_body_name, cfg.foot_body_names
     else:
-        raise ValueError(f"Unknown robot {name!r}; choose g1 or tinker_v4_head.")
+        raise ValueError(f"Unknown robot {name!r}; choose g1, g1_23 or tinker_v4_head.")
     model = entity.spec.compile()
     return RobotDescription(
         name=name,

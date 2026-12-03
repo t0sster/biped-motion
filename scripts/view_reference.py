@@ -37,7 +37,7 @@ def find_human_motion(motion):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("input", type=Path, help="RobotMotion or exported mjlab NPZ.")
-    parser.add_argument("--robot", choices=ROBOT_NAMES, required=True)
+    parser.add_argument("--robot", choices=(*ROBOT_NAMES, "g1_23"), required=True)
     human_group = parser.add_mutually_exclusive_group()
     human_group.add_argument("--human-motion", type=Path)
     human_group.add_argument("--no-human", action="store_true")
@@ -53,6 +53,8 @@ def main():
         with np.load(args.input, allow_pickle=False) as data:
             if "contact_positions_w" in data:
                 contact_points = data["contact_positions_w"]
+    if contact_points is not None:
+        print(f"Frames with contact: {motion.contacts.any(axis=1).sum()}/{len(motion)}")
     if motion.joint_names != robot.joint_names:
         parser.error("Motion joint ordering does not match the selected robot.")
     human = None
@@ -71,7 +73,7 @@ def main():
             print(f"Human source: {human_path}")
     frames = make_viewer_frames(motion, human, contact_points=contact_points)
     RetargetingViewer(
-        robot.mjcf_path, robot.root_body_name, human_offset=tuple(offset)
+        robot.scene_spec(), robot.root_body_name, human_offset=tuple(offset)
     ).show(frames, playback_speed=args.speed)
 
 

@@ -24,6 +24,7 @@ retarget = [
 [project.entry-points."mjlab.tasks"]
 biped_motion = "biped_motion.tasks.tracking"
 biped_motion_multi = "biped_motion.tasks.multi_tracking"
+biped_motion_acp = "biped_motion.tasks.acp_stage1"
 
 [dependency-groups]
 dev = [

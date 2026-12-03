@@ -170,3 +170,42 @@ def load_mjlab_reference(path: Path, robot: RobotDescription) -> RobotMotion:
             ),
             metadata=metadata,
         )
+
+
+def load_mujoco_qpos(
+    path: Path, source_model: mujoco.MjModel, robot: RobotDescription
+) -> RobotMotion:
+    with np.load(path, allow_pickle=False) as data:
+        poses = np.asarray(data["qpos"], dtype=float)
+        fps = float(data["fps"].item())
+    if poses.ndim != 2 or poses.shape != (len(poses), source_model.nq) or len(poses) < 2:
+        raise ValueError("qpos must contain at least two frames matching the source MJCF.")
+    if not np.isfinite(poses).all() or not np.isfinite(fps) or fps <= 0:
+        raise ValueError("qpos and FPS must be finite, with positive FPS.")
+
+    free = np.flatnonzero(source_model.jnt_type == mujoco.mjtJoint.mjJNT_FREE)
+    if free.size != 1 or source_model.jnt_qposadr[free[0]] != 0:
+        raise ValueError("The source MJCF needs one leading free joint.")
+    source_root = source_model.body(int(source_model.jnt_bodyid[free[0]])).name
+    hinges = np.flatnonzero(source_model.jnt_type == mujoco.mjtJoint.mjJNT_HINGE)
+    names = {source_model.joint(int(joint)).name for joint in hinges}
+    if source_root != robot.root_body_name or names != set(robot.joint_names):
+        raise ValueError("The source root and joint names must match the target robot.")
+    if source_model.nq != 7 + len(names):
+        raise ValueError("Unexpected coordinates beyond the floating base and hinges.")
+
+    addresses = [source_model.joint(name).qposadr[0] for name in robot.joint_names]
+    count = len(poses)
+    return RobotMotion(
+        timestamps_s=np.arange(count, dtype=float) / fps,
+        joint_names=robot.joint_names,
+        joint_positions=poses[:, addresses],
+        joint_velocities=np.zeros((count, len(addresses))),
+        root_positions=poses[:, :3],
+        root_orientations=poses[:, 3:7],
+        root_linear_velocities=np.zeros((count, 3)),
+        root_angular_velocities=np.zeros((count, 3)),
+        contact_body_names=(),
+        contacts=np.zeros((count, 0), dtype=bool),
+        metadata={"robot": robot.name, "source_format": "mujoco_qpos_wxyz"},
+    )

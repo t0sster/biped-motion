@@ -1,0 +1,51 @@
+[dataset]
+name = "LAFAN1 walking"
+source = "https://github.com/ubisoft/ubisoft-laforge-animation-dataset"
+
+[preparation]
+output_dir = "data/prepared/acp_stage1"
+name = "flat_walk_v1"
+robot = "g1_23"
+output_fps = 50
+lafan_checkout = "data/raw/lafan1"
+
+[omniretarget]
+checkout = "data/tools/holosoma"
+revision = "5b300b7d114fffdc3f5c1c35fd4e697e1e6563e7"
+foot_sticking_tolerance_m = 0.02
+ground_range_m = [-10.0, 10.0]
+
+[[motions]]
+id = "walk2a_subject1"
+source = "data/raw/lafan1/bvh/walk2_subject1.bvh"
+frames = [1527, 1862]
+split = "train"
+recording_group = "walk2"
+
+[[motions]]
+id = "walk2b_subject1"
+source = "data/raw/lafan1/bvh/walk2_subject1.bvh"
+frames = [2865, 3090]
+split = "train"
+recording_group = "walk2"
+
+[[motions]]
+id = "walk3a_subject1"
+source = "data/raw/lafan1/bvh/walk3_subject1.bvh"
+frames = [391, 658]
+split = "train"
+recording_group = "walk3"
+
+[[motions]]
+id = "walk3b_subject1"
+source = "data/raw/lafan1/bvh/walk3_subject1.bvh"
+frames = [4136, 4450]
+split = "train"
+recording_group = "walk3"
+
+[[motions]]
+id = "walk4a_subject1"
+source = "data/raw/lafan1/bvh/walk4_subject1.bvh"
+frames = [3362, 3662]
+split = "eval"
+recording_group = "walk4"

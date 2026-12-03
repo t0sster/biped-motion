@@ -3,6 +3,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import mujoco
 import numpy as np
 from mujoco import viewer
 from mujoco._enums import mjtGeom, mjtObj
@@ -86,7 +87,9 @@ def make_viewer_frames(
     ):
         raise ValueError("Human timestamps must be finite and strictly increasing.")
     if contact_points is not None and contact_points.shape != (
-        len(motion), len(motion.contact_body_names), 3
+        len(motion),
+        len(motion.contact_body_names),
+        3,
     ):
         raise ValueError("Contact points must match the reference frames and bodies.")
     human_frames = [] if human is None else human.to_frames()
@@ -129,14 +132,16 @@ def make_viewer_frames(
 class RetargetingViewer:
     def __init__(
         self,
-        scene_path: Path,
+        scene_path: Path | mujoco.MjSpec,
         root_body_name: str,
         *,
         human_offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> None:
-        import mujoco
-
-        spec = mujoco.MjSpec.from_file(str(scene_path))
+        spec = (
+            scene_path
+            if isinstance(scene_path, mujoco.MjSpec)
+            else mujoco.MjSpec.from_file(str(scene_path))
+        )
         spec.add_texture(
             name="reference_grid",
             type=mujoco.mjtTexture.mjTEXTURE_2D,
@@ -413,9 +418,12 @@ def _add_contacts(
 ) -> None:
     active_color = np.array((0.1, 0.9, 0.2, 0.8), dtype=np.float32)
     if points_w is not None:
-        for point in points_w:
-            if np.isfinite(point).all():
-                _add_sphere(scene, point, 0.025, active_color)
+        marker_color = np.array((0.2, 1.0, 0.1, 1.0), dtype=np.float32)
+        for active, point in zip(contacts.values(), points_w, strict=True):
+            if active and np.isfinite(point).all():
+                top = point + np.array((0.0, 0.0, 0.14))
+                _add_capsule(scene, point, top, 0.009, marker_color)
+                _add_sphere(scene, top, 0.026, marker_color)
         return
     inactive_color = np.array((0.9, 0.15, 0.1, 0.5), dtype=np.float32)
     for body_name, active in contacts.items():

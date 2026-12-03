@@ -177,8 +177,7 @@ data/models/smplx/SMPLX_NEUTRAL.npz
 These paths may be symlinks to an existing local dataset. Licensed data and body
 models remain outside version control. The existing LAFAN1 G1 CSVs remain useful
 for G1 training; they are already robot motions. Retargeting to Tinker requires
-human motion input. The original human LAFAN1 BVH recordings would need another
-source adapter; they are not the G1 CSVs.
+human motion input.
 
 The initial HumanEva manifest separates subjects across train, validation and
 test. Its retargeting profiles and selection are in `experiments/tracking/humaneva.toml`.
@@ -189,8 +188,7 @@ uv run --extra retarget python scripts/prepare_references.py \
   --robot tinker_v4_head --motion S1_Static
 ```
 
-Omit `--motion` to prepare the selected dataset, or use `--robot g1` for the same
-human inputs with GMR's G1 profile. The Tinker profile in
+Omit `--motion` to prepare the selected HumanEva dataset. The Tinker profile in
 `experiments/retargeting/tinker_v4_head.json` initializes target neutral positions
 and orientation offsets from the model's nominal FK. Its gains and IK weights
 remain experimental and require visual and physical validation.
@@ -267,3 +265,42 @@ The task reuses multi-tracking's reset, clip-boundary and metric handling. Curre
 rewards and tolerances are initial Tinker presets; physical tracking performance
 has to be established by training and evaluation. G1 task configurations remain
 available as the previous baselines.
+
+
+## G1 contact reference preparation
+
+[OmniRetarget](https://github.com/amazon-far/holosoma/tree/main/src/holosoma_retargeting)
+prepares the G1 LAFAN1 references for the ACP Stage 1 experiment. The
+[experiment manifest](experiments/acp_stage1/lafan1.toml) records the Holosoma
+revision, solver settings, input clips and splits. Use that revision under
+`data/tools/holosoma` and the official LAFAN1 checkout under `data/raw/lafan1`,
+with the unpacked BVH clips in `data/raw/lafan1/bvh`.
+
+Install the retargeting package in its own environment.
+
+```bash
+uv venv --python 3.11 data/tools/holosoma/.venv
+uv pip install --torch-backend cpu --python data/tools/holosoma/.venv/bin/python \
+  -e data/tools/holosoma/src/holosoma_retargeting
+```
+
+Prepare one clip and label the exported geometry.
+
+```bash
+uv run --no-sync python scripts/prepare_acp_references.py --motion walk1_subject1
+uv run --no-sync python scripts/label_reference_contacts.py \
+  data/prepared/acp_stage1/g1/omniretarget_v1/walk1_subject1.npz
+```
+
+Add `--frames START STOP --name NAME` to prepare a zero-based, stop-exclusive
+window in a separate output set. The script runs the upstream LAFAN and
+`robot_only` tools and preserves the original output under `omniretarget/`.
+Joint coordinates are mapped from the upstream MuJoCo model by name before
+export at 50 Hz. The labeler saves the geometry-derived contact positions in
+`contacts/` alongside the unlabelled exports. Pass `--plot` and the paths to
+all the exports to save `contacts/foot_support.png`. The plot shows when
+neither foot is labelled and the share of those frames in each clip.
+
+Use `--match-foot-geometry --name NAME` to compare retargeting with the mjlab
+sole collision shapes. The generated MJCF keeps the upstream retargeting landmarks
+and is saved in `omniretarget/model/` with the experiment output.
