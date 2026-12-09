@@ -3,13 +3,13 @@ import numpy as np
 
 from biped_motion.motion.models import RobotMotion
 from biped_motion.robots.description import RobotDescription
+from biped_motion.robots.g1 import G1_HAND_BODIES
 from biped_motion.robots.kinematics import contact_geom_groups
 
 G1_CONTACT_BODIES = (
     "left_ankle_roll_link",
     "right_ankle_roll_link",
-    "left_wrist_yaw_link",
-    "right_wrist_yaw_link",
+    *G1_HAND_BODIES,
     "left_elbow_link",
     "right_elbow_link",
     "left_knee_link",
@@ -33,14 +33,27 @@ class FlatContactLabeler:
             contype=0,
             conaffinity=0,
         )
-        for group in contact_geom_groups(robot.model, body_names):
+        geom_groups = contact_geom_groups(robot.model, body_names)
+        if robot.name == "g1_29_s":
+            for index, name in enumerate(body_names):
+                if name in G1_CONTACT_BODIES[:4]:
+                    subtree = spec.body(name).find_all(mujoco.mjtObj.mjOBJ_GEOM)
+                    geom_groups[index] = [
+                        robot.model.geom(geom.name).id
+                        for geom in subtree
+                        if geom.contype or geom.conaffinity
+                    ]
+        columns = {}
+        for column, group in enumerate(geom_groups):
             for geom_id in group:
+                name = robot.model.geom(int(geom_id)).name
                 spec.add_pair(
                     geomname1=FLOOR_GEOM,
-                    geomname2=robot.model.geom(int(geom_id)).name,
+                    geomname2=name,
                     margin=tolerance_m,
                     gap=0,
                 )
+                columns[name] = column
         self.model = spec.compile()
         self.data = mujoco.MjData(self.model)
         self.floor = self.model.geom(FLOOR_GEOM).id
@@ -49,8 +62,8 @@ class FlatContactLabeler:
         self.joint_addresses = np.array(
             [self.model.joint(name).qposadr[0] for name in robot.joint_names]
         )
-        self.body_index = {
-            self.model.body(name).id: i for i, name in enumerate(body_names)
+        self.geom_columns = {
+            self.model.geom(name).id: column for name, column in columns.items()
         }
         self.tolerance_m = tolerance_m
 
@@ -76,7 +89,7 @@ class FlatContactLabeler:
                     geom = first
                 else:
                     continue
-                column = self.body_index.get(int(self.model.geom_bodyid[geom]))
+                column = self.geom_columns.get(int(geom))
                 if column is None or contact.dist > self.tolerance_m:
                     continue
                 samples.setdefault(column, []).append(

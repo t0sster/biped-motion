@@ -109,9 +109,19 @@ def load_robot_csv(
     *,
     fps: float,
     joint_names: tuple[str, ...],
+    line_range: tuple[int, int] | None = None,
 ) -> RobotMotion:
     """CSV columns: root XYZ, root quaternion XYZW, named joint positions."""
-    array = np.loadtxt(path, delimiter=",", ndmin=2)
+    start, stop = line_range if line_range is not None else (1, None)
+    if start < 1 or (stop is not None and stop <= start):
+        raise ValueError("CSV line range must contain at least two rows.")
+    array = np.loadtxt(
+        path,
+        delimiter=",",
+        ndmin=2,
+        skiprows=start - 1,
+        max_rows=None if stop is None else stop - start + 1,
+    )
     if array.shape[1] != 7 + len(joint_names) or len(array) < 2:
         raise ValueError("CSV width must be 7 + the declared joint count.")
     if len(set(joint_names)) != len(joint_names) or set(joint_names) != set(
@@ -178,8 +188,14 @@ def load_mujoco_qpos(
     with np.load(path, allow_pickle=False) as data:
         poses = np.asarray(data["qpos"], dtype=float)
         fps = float(data["fps"].item())
-    if poses.ndim != 2 or poses.shape != (len(poses), source_model.nq) or len(poses) < 2:
-        raise ValueError("qpos must contain at least two frames matching the source MJCF.")
+    if (
+        poses.ndim != 2
+        or poses.shape != (len(poses), source_model.nq)
+        or len(poses) < 2
+    ):
+        raise ValueError(
+            "qpos must contain at least two frames matching the source MJCF."
+        )
     if not np.isfinite(poses).all() or not np.isfinite(fps) or fps <= 0:
         raise ValueError("qpos and FPS must be finite, with positive FPS.")
 

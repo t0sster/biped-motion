@@ -6,12 +6,12 @@ from mjlab.managers import (
     ObservationTermCfg,
     RewardTermCfg,
     SceneEntityCfg,
+    TerminationTermCfg,
 )
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.utils.noise import UniformNoiseCfg
 
 from biped_motion.retargeting.contacts import G1_CONTACT_BODIES
-from biped_motion.robots.g1 import make_g1_23_robot_cfg
 from biped_motion.tasks.multi_tracking.env_cfg import make_g1_tracking_env_cfg
 
 from . import mdp as acp
@@ -57,28 +57,32 @@ def observations(play):
 
 def make_env_cfg(play=False):
     cfg = make_g1_tracking_env_cfg(play=play)
-    robot = make_g1_23_robot_cfg()
-    cfg.scene.entities["robot"] = robot
+    robot = cfg.scene.entities["robot"]
+    contact_bodies = G1_CONTACT_BODIES
     cfg.actions["joint_pos"].scale = 0.25
-    cfg.scene.sensors = (
+    support_groups = (
+        ("support", "subtree", contact_bodies[:4]),
+        ("support_body", "body", (*contact_bodies[4:], "torso_link")),
+    )
+    cfg.scene.sensors = tuple(
         ContactSensorCfg(
-            name="support",
-            primary=ContactMatch(
-                mode="body", pattern=G1_CONTACT_BODIES, entity="robot"
-            ),
+            name=name,
+            primary=ContactMatch(mode=mode, pattern=bodies, entity="robot"),
             secondary=ContactMatch(mode="body", pattern="terrain"),
             fields=("force",),
             reduce="netforce",
             num_slots=1,
             history_length=cfg.decimation,
-        ),
+        )
+        for name, mode, bodies in support_groups
     )
     cfg.commands["motion"] = ContactCommandCfg(
         noisy_odometry=not play,
         entity_name="robot",
         anchor_body_name="pelvis",
-        body_names=("pelvis", *G1_CONTACT_BODIES[:-1]),
-        motion_file="data/prepared/acp_stage1/g1_23/flat_walk_v1/contacts/motions.toml",
+        body_names=("pelvis", *contact_bodies[:-1]),
+        contact_bodies=contact_bodies,
+        motion_file="experiments/acp_stage1/lafan_locomotion.toml",
         resampling_time_range=(1e9, 1e9),
         sampling_mode="start" if play else "uniform",
         dataset_split="eval" if play else "train",
@@ -86,7 +90,10 @@ def make_env_cfg(play=False):
         joint_position_range=(0, 0) if play else (-0.2, 0.2),
         velocity_range={},
     )
-    cfg.episode_length_s = 15
+    cfg.terminations = {
+        "motion_end": cfg.terminations["motion_end"],
+        "torso_ground_contact": TerminationTermCfg(func=acp.TorsoGroundContact),
+    }
     cfg.observations = observations(play)
     cfg.events.pop("push_robot", None)
     if play:

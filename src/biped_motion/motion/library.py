@@ -26,9 +26,16 @@ def resolve_motion_sources(
     elif path.suffix == ".toml":
         with path.open("rb") as stream:
             manifest = tomllib.load(stream)
-        output_dir = root_path / manifest["conversion"]["output_dir"]
+        output_dir = root_path / manifest.get("conversion", {}).get("output_dir", ".")
         sources = [
-            MotionSource(motion["id"], (output_dir / f"{motion['id']}.npz").resolve())
+            MotionSource(
+                motion["id"],
+                (
+                    root_path / motion["file"]
+                    if "file" in motion
+                    else output_dir / f"{motion['id']}.npz"
+                ).resolve(),
+            )
             for motion in manifest["motions"]
             if not split or motion["split"] == split
         ]

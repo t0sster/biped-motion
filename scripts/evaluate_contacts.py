@@ -100,7 +100,7 @@ def evaluate(args):
         ContactSensorCfg(
             name="evaluation_feet",
             primary=ContactMatch(
-                mode="body", pattern=tuple(bodies), entity=motion_cfg.entity_name
+                mode="subtree", pattern=tuple(bodies), entity=motion_cfg.entity_name
             ),
             secondary=ContactMatch(mode="body", pattern=args.ground_body),
             fields=("found", "pos", "force", "normal", "tangent"),
@@ -313,7 +313,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Evaluate a checkpoint on one labelled flat-ground clip."
     )
-    parser.add_argument("--task", default="ACP-Stage1-Flat-G1-23-v0")
+    parser.add_argument("--task", default="ACP-Stage1-Flat-G1-29-S-v0")
     parser.add_argument("--checkpoint-file", type=Path)
     parser.add_argument("--motion-file", type=Path)
     parser.add_argument("--output", type=Path)

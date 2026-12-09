@@ -3,6 +3,7 @@
 """Adapted from mjlab 1.6.0 tasks/tracking/config/g1/env_cfgs.py."""
 
 from copy import deepcopy
+from dataclasses import fields
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg
@@ -21,12 +22,16 @@ from biped_motion.robots.g1 import (
     make_g1_robot_cfg,
 )
 
+from .mdp import G1MotionCommandCfg
+
 
 def make_g1_tracking_env_cfg(
     *, play: bool = False, has_state_estimation: bool = True
 ) -> ManagerBasedRlEnvCfg:
 
     cfg = deepcopy(make_tracking_env_cfg())
+    cfg.sim.nconmax = 128
+    cfg.sim.njmax = 640
     cfg.scene.entities = {"robot": make_g1_robot_cfg()}
     cfg.scene.sensors = (
         ContactSensorCfg(
@@ -48,6 +53,13 @@ def make_g1_tracking_env_cfg(
 
     motion_cfg = cfg.commands["motion"]
     assert isinstance(motion_cfg, MotionCommandCfg)
+    motion_cfg = G1MotionCommandCfg(
+        **{
+            field.name: getattr(motion_cfg, field.name)
+            for field in fields(MotionCommandCfg)
+        }
+    )
+    cfg.commands["motion"] = motion_cfg
     motion_cfg.anchor_body_name = G1_ANCHOR_BODY
     motion_cfg.body_names = G1_TRACKING_BODIES
 

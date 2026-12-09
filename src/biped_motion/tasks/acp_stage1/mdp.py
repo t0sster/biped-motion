@@ -82,11 +82,19 @@ def joint_velocity(env):
     return torch.exp(-(c.joint_vel - c.robot.data.joint_vel).square().sum(-1) / 100)
 
 
+class TorsoGroundContact:
+    def __init__(self, cfg, env):
+        self.sensor = env.scene["support_body"]
+        self.torso = self.sensor.primary_names.index("torso_link")
+
+    def __call__(self, env):
+        force_z = self.sensor.data.force_history[:, self.torso, :, 2]
+        return force_z.abs().amax(dim=-1) > 1
+
+
 def contact_labels(env):
     c = env.command_manager.get_term("motion")
-    history = env.scene["support"].data.force_history
-    measured = history[:, c.force_ids, :, 2].abs().amax(dim=-1) > 1
-    return (measured * (2 * ref_flags(env) - 1)).mean(-1)
+    return (c.measured_contacts() * (2 * ref_flags(env) - 1)).mean(-1)
 
 
 def contact_positions(env, local):
@@ -106,9 +114,18 @@ def position_limits(env):
 
 class VelocityLimits:
     def __init__(self, cfg, env):
+        limits = {
+            "knee_joint": 20,
+            "hip_pitch_joint": 32,
+            "hip_roll_joint": 32,
+            "hip_yaw_joint": 32,
+            "waist_yaw_joint": 32,
+            "wrist_pitch_joint": 22,
+            "wrist_yaw_joint": 22,
+        }
         limits = [
-            20 if "knee" in n else 32 if "hip" in n or n == "waist_yaw_joint" else 37
-            for n in env.scene["robot"].joint_names
+            limits.get(name.removeprefix("left_").removeprefix("right_"), 37)
+            for name in env.scene["robot"].joint_names
         ]
         self.soft = torch.tensor(limits, device=env.device) * 0.9
 

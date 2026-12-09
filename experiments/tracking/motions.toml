@@ -6,9 +6,8 @@ robot = "unitree_g1"
 [conversion]
 input_fps = 30
 output_fps = 50
-device = "cuda:0"
 render = true
-output_dir = "data/npz/lafan1_unitree"
+output_dir = "data/npz/lafan1_g1_29_s"
 
 # Paths are relative to the project root. Optional line_range = [first, last]
 # uses 1-based inclusive CSV row numbers; omission converts the full sequence.

@@ -1,0 +1,48 @@
+[conversion]
+output_dir = "data/prepared/acp_stage1/g1_29_s/lafan_locomotion_audit_v1/contacts"
+
+[[motions]]
+id = "walk1_subject2"
+split = "train"
+
+[[motions]]
+id = "walk1_subject5"
+split = "train"
+
+[[motions]]
+id = "walk2_subject1"
+split = "train"
+file = "data/prepared/acp_stage1/g1_29_s/lafan_locomotion_trimmed_v1/contacts/walk2_subject1.npz"
+
+[[motions]]
+id = "walk2_subject3"
+split = "train"
+
+[[motions]]
+id = "walk2_subject4"
+split = "eval"
+
+[[motions]]
+id = "walk3_subject1"
+split = "train"
+
+[[motions]]
+id = "walk3_subject2"
+split = "train"
+
+[[motions]]
+id = "walk3_subject3"
+split = "train"
+file = "data/prepared/acp_stage1/g1_29_s/lafan_locomotion_trimmed_v1/contacts/walk3_subject3.npz"
+
+[[motions]]
+id = "walk3_subject4"
+split = "eval"
+
+[[motions]]
+id = "walk3_subject5"
+split = "train"
+
+[[motions]]
+id = "walk4_subject1"
+split = "train"

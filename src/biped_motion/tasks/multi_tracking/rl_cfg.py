@@ -7,5 +7,5 @@ from biped_motion.tasks.tracking.rl_cfg import (
 
 def make_tracking_ppo_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = make_single_tracking_ppo_cfg()
-    cfg.experiment_name = "shadow_multi_tracking_g1"
+    cfg.experiment_name = "shadow_multi_tracking_g1_29_s"
     return cfg
