@@ -5,7 +5,6 @@ source = "https://github.com/ubisoft/ubisoft-laforge-animation-dataset"
 [preparation]
 output_dir = "data/prepared/acp_stage1"
 name = "flat_walk_v1"
-robot = "g1_23"
 output_fps = 50
 lafan_checkout = "data/raw/lafan1"
 

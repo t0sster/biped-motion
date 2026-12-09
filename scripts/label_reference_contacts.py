@@ -90,14 +90,18 @@ def main() -> None:
     plot_rows = defaultdict(list)
     for source, destination in zip(args.references, destinations, strict=True):
         with np.load(source, allow_pickle=False) as data:
-            name = json.loads(data["metadata"].item()).get("robot", "g1")
-        if name not in ("g1", "g1_23"):
+            name = json.loads(data["metadata"].item()).get("robot", "g1_29_s")
+        if name != "g1_29_s":
             parser.error(f"Unsupported contact model {name}")
         if name not in labelers:
             robot = describe_robot(name)
             labelers[name] = (
                 robot,
-                FlatContactLabeler(robot, G1_CONTACT_BODIES, args.tolerance_m),
+                FlatContactLabeler(
+                    robot,
+                    G1_CONTACT_BODIES,
+                    args.tolerance_m,
+                ),
             )
         robot, labeler = labelers[name]
         motion = load_mjlab_reference(source, robot)

@@ -33,7 +33,7 @@ preprocessing and training.
 
 ## Low-level tracking
 
-The project registers `Shadow-Tracking-Flat-G1-v0`, a full-reference G1 tracking
+The project registers `Shadow-Tracking-Flat-G1-29-S-v0`, a full-reference G1 tracking
 task based on mjlab's BeyondMimic implementation. The initial MDP, actuator
 parameters and PPO settings follow mjlab 1.6.0. Robot bindings live in
 `src/biped_motion/robots/g1.py`; task and RL configuration live in
@@ -42,26 +42,26 @@ parameters and PPO settings follow mjlab 1.6.0. Robot bindings live in
 Train using an existing mjlab-compatible motion NPZ:
 
 ```bash
-uv run train Shadow-Tracking-Flat-G1-v0 \
+uv run train Shadow-Tracking-Flat-G1-29-S-v0 \
   --env.commands.motion.motion-file /path/to/motion.npz \
   --env.scene.num-envs 4096
 ```
 
 TensorBoard is the default logger; runs are saved under
-`logs/rsl_rl/shadow_tracking_g1/`. Use `--agent.logger wandb` to select W&B.
+`logs/rsl_rl/shadow_tracking_g1_29_s/`. Use `--agent.logger wandb` to select W&B.
 mjlab saves the resolved environment and agent configurations with each training
 run. Record the project commit alongside runs to identify the task implementation.
 
 Inspect a trained policy:
 
 ```bash
-uv run play Shadow-Tracking-Flat-G1-v0 \
+uv run play Shadow-Tracking-Flat-G1-29-S-v0 \
   --motion-file /absolute/path/to/motion.npz \
   --checkpoint-file /absolute/path/to/model.pt
 ```
 
 The play preset is for visualization; quantitative evaluation requires a separate
-protocol. `Shadow-Tracking-Flat-G1-No-State-Estimation-v0` omits reference-position
+protocol. `Shadow-Tracking-Flat-G1-29-S-No-State-Estimation-v0` omits reference-position
 error and base linear velocity from the actor, while retaining critic observations.
 It requires a separately trained policy.
 
@@ -76,22 +76,22 @@ relative to the project root. Clips use full sequences unless `line_range` is
 specified; its CSV row numbers are 1-based and inclusive. Split assignments are
 provisional, and `review_status = "pending"` requires manual inspection.
 
-After downloading the G1 CSVs, prepare the clips with mjlab's converter:
+After downloading the G1 CSVs, export them with the SphereHand model from the pinned Holosoma checkout described below:
 
 ```bash
 uv run python scripts/prepare_motions.py
 ```
 
 Use `--motion walk1_subject1` to select specific clips and `--overwrite` to replace
-existing outputs. Conversion runs sequentially with W&B disabled and saves an NPZ,
-video and metadata JSON per clip under `data/npz/lafan1_unitree/`. Output FPS must
+existing outputs. The converter saves an NPZ, metadata JSON and optional preview
+video under `data/npz/lafan1_g1_29_s/`. Pass `--no-render` to skip the video. Output FPS must
 match the controller rate, currently 50 Hz. The metadata records preparation
 settings, the source checksum and mjlab version. Video and data validation remain
 a separate step.
 
 ## Multi-reference tracking
 
-`Shadow-MultiTracking-Flat-G1-v0` reuses the G1 tracking MDP and PPO configuration.
+`Shadow-MultiTracking-Flat-G1-29-S-v0` reuses the G1 tracking MDP and PPO configuration.
 Each environment samples a clip uniformly, then a start frame uniformly. Robot
 pose and velocities are initialized from that frame using the upstream reset
 logic. Clips remain independent; reaching a clip's last frame terminates the
@@ -107,7 +107,7 @@ uv sync --locked
 Train on the prepared clips whose manifest split is `train`:
 
 ```bash
-uv run train Shadow-MultiTracking-Flat-G1-v0 \
+uv run train Shadow-MultiTracking-Flat-G1-29-S-v0 \
   --env.commands.motion.motion-file experiments/tracking/motions.toml \
   --env.scene.num-envs 4096 \
   --agent.run-name multi_reference
@@ -122,7 +122,7 @@ Supported start-frame sampling modes are `uniform` and `start`.
 Inspect a checkpoint on a single prepared reference, including an unseen clip:
 
 ```bash
-uv run play Shadow-MultiTracking-Flat-G1-v0 \
+uv run play Shadow-MultiTracking-Flat-G1-29-S-v0 \
   --checkpoint-file /absolute/path/to/model.pt \
   --motion-file data/npz/lafan1_unitree/walk4_subject1.npz \
   --num-envs 1 --viewer native
@@ -245,7 +245,7 @@ uv run python scripts/convert_motion.py robot_motion.npz tracking.npz \
 
 CSV inputs use root XYZ, root quaternion XYZW and joint positions; provide
 `--input-fps` and `--joint-names` in CSV column order. The earlier
-`scripts/prepare_motions.py` continues to use mjlab's G1 converter and video output.
+`scripts/prepare_motions.py` exports the Unitree CSVs for the SphereHand model.
 The new preparation path writes data and reports; viewing is a separate command.
 
 Train or play using mjlab's existing commands:
@@ -271,10 +271,11 @@ available as the previous baselines.
 
 [OmniRetarget](https://github.com/amazon-far/holosoma/tree/main/src/holosoma_retargeting)
 prepares the G1 LAFAN1 references for the ACP Stage 1 experiment. The
-[experiment manifest](experiments/acp_stage1/lafan1.toml) records the Holosoma
-revision, solver settings, input clips and splits. Use that revision under
-`data/tools/holosoma` and the official LAFAN1 checkout under `data/raw/lafan1`,
-with the unpacked BVH clips in `data/raw/lafan1/bvh`.
+[SphereHand manifest](experiments/acp_stage1/g1_29_s.toml) pins the Holosoma
+revision and records the solver settings, input clips and splits. It uses
+OmniRetarget's `g1_29dof_spherehand` geometry and mjlab joint-position control.
+Use the pinned checkout under `data/tools/holosoma` and the official LAFAN1
+checkout under `data/raw/lafan1`, with unpacked BVH clips in `data/raw/lafan1/bvh`.
 
 Install the retargeting package in its own environment.
 
@@ -284,12 +285,14 @@ uv pip install --torch-backend cpu --python data/tools/holosoma/.venv/bin/python
   -e data/tools/holosoma/src/holosoma_retargeting
 ```
 
-Prepare one clip and label the exported geometry.
+Prepare and label the clips, then train.
 
 ```bash
-uv run --no-sync python scripts/prepare_acp_references.py --motion walk1_subject1
-uv run --no-sync python scripts/label_reference_contacts.py \
-  data/prepared/acp_stage1/g1/omniretarget_v1/walk1_subject1.npz
+uv run --no-sync python scripts/prepare_acp_references.py \
+  --manifest experiments/acp_stage1/g1_29_s.toml
+d=data/prepared/acp_stage1/g1_29_s/flat_walk_v1
+uv run --no-sync python scripts/label_reference_contacts.py --plot "$d"/walk*.npz
+uv run --no-sync train ACP-Stage1-Flat-G1-29-S-v0 --env.scene.num-envs 4096
 ```
 
 Add `--frames START STOP --name NAME` to prepare a zero-based, stop-exclusive
@@ -300,7 +303,3 @@ export at 50 Hz. The labeler saves the geometry-derived contact positions in
 `contacts/` alongside the unlabelled exports. Pass `--plot` and the paths to
 all the exports to save `contacts/foot_support.png`. The plot shows when
 neither foot is labelled and the share of those frames in each clip.
-
-Use `--match-foot-geometry --name NAME` to compare retargeting with the mjlab
-sole collision shapes. The generated MJCF keeps the upstream retargeting landmarks
-and is saved in `omniretarget/model/` with the experiment output.

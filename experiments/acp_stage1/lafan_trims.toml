@@ -1,0 +1,6 @@
+source_dir = "data/prepared/acp_stage1/g1_29_s/lafan_locomotion_audit_v1/contacts"
+output_dir = "data/prepared/acp_stage1/g1_29_s/lafan_locomotion_trimmed_v1/contacts"
+
+[clips]
+walk2_subject1 = [0, 170]
+walk3_subject3 = [0, 170]

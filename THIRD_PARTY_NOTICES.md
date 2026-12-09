@@ -14,3 +14,7 @@ based on [BeyondMimic](https://github.com/HybridRobotics/whole_body_tracking).
 
 Dependencies, robot assets, motion datasets and checkpoints retain their respective
 licenses; this notice does not grant permission to redistribute them.
+
+The project uses the upstream `g1_29dof_spherehand` MJCF and URDF from
+[OmniRetarget in Holosoma](https://github.com/amazon-far/holosoma/tree/5b300b7d114fffdc3f5c1c35fd4e697e1e6563e7/src/holosoma_retargeting/holosoma_retargeting/models/g1).
+The files and meshes are loaded from that checkout.

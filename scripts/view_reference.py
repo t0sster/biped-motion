@@ -37,7 +37,7 @@ def find_human_motion(motion):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("input", type=Path, help="RobotMotion or exported mjlab NPZ.")
-    parser.add_argument("--robot", choices=(*ROBOT_NAMES, "g1_23"), required=True)
+    parser.add_argument("--robot", choices=ROBOT_NAMES, required=True)
     human_group = parser.add_mutually_exclusive_group()
     human_group.add_argument("--human-motion", type=Path)
     human_group.add_argument("--no-human", action="store_true")

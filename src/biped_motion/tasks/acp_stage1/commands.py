@@ -10,7 +10,6 @@ from mjlab.utils.lab_api.math import (
     yaw_quat,
 )
 
-from biped_motion.retargeting.contacts import G1_CONTACT_BODIES
 from biped_motion.tasks.multi_tracking.mdp.commands import (
     MultiMotionCommand,
     MultiMotionCommandCfg,
@@ -34,7 +33,11 @@ def local_points(points, origin, orientation):
 
 @dataclass(kw_only=True)
 class ContactCommandCfg(MultiMotionCommandCfg):
+    contact_bodies: tuple[str, ...]
     noisy_odometry: bool = True
+    min_reference_distance_m: float = 0.25
+    motion_speed_threshold_mps: float = 0.1
+    motion_speed_window_s: float = 0.25
 
     def build(self, env):
         return ContactCommand(self, env)
@@ -43,6 +46,10 @@ class ContactCommandCfg(MultiMotionCommandCfg):
 class ContactCommand(MultiMotionCommand):
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
+        # Framework episode length metadata follows the longest loaded reference.
+        env.cfg.episode_length_s = (
+            int(self.motion.lengths.max().item()) - 1
+        ) * env.step_dt
         flags, targets, valid = [], [], []
         for source, length in zip(
             self.motion.sources, self.motion.lengths.tolist(), strict=True
@@ -50,7 +57,7 @@ class ContactCommand(MultiMotionCommand):
             with np.load(source.path, allow_pickle=False) as data:
                 if (
                     "contacts" not in data
-                    or tuple(data["contact_body_names"]) != G1_CONTACT_BODIES
+                    or tuple(data["contact_body_names"]) != cfg.contact_bodies
                 ):
                     raise ValueError(
                         f"{source.path}: expected labelled G1 contacts in ACP order"
@@ -78,6 +85,12 @@ class ContactCommand(MultiMotionCommand):
         )
         self.phase = torch.full((self.num_envs,), 0.9, device=self.device)
         self.lookahead = torch.zeros_like(self.time_steps)
+        self.reference_distance = torch.zeros_like(self.phase)
+        self.forward_distance = torch.zeros_like(self.phase)
+        self.previous_root_xy = self.robot.data.root_link_pos_w[:, :2].clone()
+        self.speed_window_steps = max(
+            1, round(cfg.motion_speed_window_s * self.motion.fps)
+        )
         self.pose = self.robot.data.root_link_pose_w.clone()
         self.drift = torch.zeros_like(self.pose[:, :3])
         self.odometry = (
@@ -85,26 +98,85 @@ class ContactCommand(MultiMotionCommand):
             if cfg.noisy_odometry
             else None
         )
-        self.contact_ids = [cfg.body_names.index(name) for name in G1_CONTACT_BODIES]
-        self.force_ids = [
-            env.scene["support"].primary_names.index(name) for name in G1_CONTACT_BODIES
+        self.contact_ids = [cfg.body_names.index(name) for name in cfg.contact_bodies]
+        self.force_sensors = [env.scene["support"]]
+        if "support_body" in env.scene.sensors:
+            self.force_sensors.append(env.scene["support_body"])
+        sensor_names = [
+            name for sensor in self.force_sensors for name in sensor.primary_names
         ]
+        self.force_ids = [sensor_names.index(name) for name in cfg.contact_bodies]
+
+    def measured_contacts(self):
+        forces = torch.cat(
+            [sensor.data.force_history[..., 2] for sensor in self.force_sensors], dim=1
+        )
+        return forces[:, self.force_ids].abs().amax(dim=-1) > 1
+
+    def record_step_metrics(self):
+        frame = self.global_frames
+        start = self.motion.starts[self.motion_ids]
+        end = start + self.motion.lengths[self.motion_ids] - 1
+        previous = torch.maximum(frame - self.speed_window_steps + 1, start)
+        following = torch.minimum(frame + 1, end)
+        ref_xy = self.motion.body_pos_w[:, 0, :2]
+        reference_delta = ref_xy[following] - ref_xy[frame]
+        distance = reference_delta.norm(dim=-1)
+        elapsed = (following - previous) / self.motion.fps
+        movement = (ref_xy[following] - ref_xy[previous]).norm(dim=-1)
+        moving = (elapsed > 0) & (
+            movement >= self.cfg.motion_speed_threshold_mps * elapsed
+        )
+        actual_delta = self.robot.data.root_link_pos_w[:, :2] - self.previous_root_xy
+        projection = (actual_delta * reference_delta).sum(dim=-1) / distance.clamp_min(
+            1e-8
+        )
+        self.reference_distance += torch.where(moving, distance, 0)
+        self.forward_distance += torch.where(moving, projection, 0)
+        return super().record_step_metrics()
+
+    def curriculum_success(self, env_ids):
+        length = self.motion.lengths[self.motion_ids[env_ids]] - 1
+        success = (self.time_steps[env_ids] / length) >= 0.99
+        termination = self._env.termination_manager
+        if "torso_ground_contact" in termination.active_terms:
+            success &= ~termination.get_term("torso_ground_contact")[env_ids]
+        return success
+
+    def reset(self, env_ids):
+        completed = env_ids[self._episode_steps[env_ids] > 0]
+        reference_distance = self.reference_distance[completed]
+        moving = reference_distance >= self.cfg.min_reference_distance_m
+        scored = completed[moving]
+        promoted = self.curriculum_success(completed).float()
+        extras = super().reset(env_ids)
+        if completed.numel():
+            extras["curriculum/success"] = promoted
+            extras["curriculum/next_start_phase"] = self.phase[completed]
+            extras["curriculum/reference_distance_m"] = reference_distance
+            extras["curriculum/progress_scored"] = moving.float()
+        if scored.numel():
+            extras["curriculum/progress_ratio"] = (
+                self.forward_distance[scored] / self.reference_distance[scored]
+            )
+        self.reference_distance[env_ids] = 0
+        self.forward_distance[env_ids] = 0
+        return extras
 
     def _resample_command(self, env_ids):
-        length = self.motion.lengths[self.motion_ids[env_ids]] - 1
-        progress = self.time_steps[env_ids] / length
-        advance = torch.where(progress >= 0.99, -0.05, 0.05)
+        success = self.curriculum_success(env_ids)
+        advance = torch.where(success, -0.05, 0.05)
         completed = self._env.episode_length_buf[env_ids] > 0
         self.phase[env_ids] = (self.phase[env_ids] + completed * advance).clamp(0, 0.99)
         if self.odometry is not None:
             self.odometry.reset(env_ids)
-            angle = torch.rand_like(progress) * (2 * torch.pi)
-            radius = 0.05 * torch.rand_like(progress).sqrt()
+            angle = torch.rand_like(advance) * (2 * torch.pi)
+            radius = 0.05 * torch.rand_like(advance).sqrt()
             self.drift[env_ids] = torch.stack(
                 (
                     radius * angle.cos(),
                     radius * angle.sin(),
-                    torch.empty_like(progress).uniform_(-0.05, 0.05),
+                    torch.empty_like(advance).uniform_(-0.05, 0.05),
                 ),
                 dim=-1,
             )
@@ -129,6 +201,7 @@ class ContactCommand(MultiMotionCommand):
             round(0.5 * fps), round(1.5 * fps) + 1, length.shape, device=self.device
         )
         pose = self.robot.data.root_link_pose_w
+        self.previous_root_xy[selected] = pose[selected, :2]
         if self.odometry is None:
             self.pose[selected] = pose[selected]
         elif env_ids is None or not self.odometry.is_initialized:
